@@ -76,6 +76,32 @@ def test_deserializer_flattens_edges_into_selected_columns(read_metadata: MetaDa
     ]
 
 
+def test_deserializer_finds_nested_connection_under_wrapper_object(read_metadata: MetaData) -> None:
+    """
+    It locates a named connection nested one level under data, such as errorSummary.
+    """
+    payload = {
+        "data": {
+            "errorSummary": {
+                "items": {
+                    "edges": [
+                        {"cursor": "c1", "node": {"dbId": "9", "name": "Import error"}},
+                    ],
+                    "pageInfo": {"hasNextPage": False},
+                }
+            }
+        }
+    }
+
+    result = XledgerDeserializer()(
+        payload,
+        metadata=read_metadata,
+        operation_settings=XledgerReadSettings(columns=["dbId", "name"]),
+    )
+
+    assert result.to_dict(orient="records") == [{"dbId": "9", "name": "Import error"}]
+
+
 def test_deserializer_returns_empty_frame_when_connection_edges_are_null(read_metadata: MetaData) -> None:
     """
     It treats connection payloads with null edges as empty read results.
@@ -174,6 +200,62 @@ def test_root_and_connection_payload_helpers_handle_invalid_shapes(read_metadata
     payload = {"data": "not-a-dict"}
     assert _root_payload(payload=payload, metadata=read_metadata) is None
     assert _connection_payload(payload=payload, metadata=read_metadata) == {}
+
+
+def test_root_payload_prefers_top_level_over_nested_namesake(read_metadata: MetaData) -> None:
+    """
+    It keeps the top-level connection when a nested object also has the same name.
+    """
+    top_level = {"edges": [{"cursor": "top", "node": {"dbId": "1"}}]}
+    payload = {
+        "data": {
+            "items": top_level,
+            "errorSummary": {
+                "items": {"edges": [{"cursor": "nested", "node": {"dbId": "nested"}}]},
+            },
+        }
+    }
+
+    assert _root_payload(payload=payload, metadata=read_metadata) is top_level
+
+
+def test_root_payload_does_not_fall_through_when_top_level_key_is_null(read_metadata: MetaData) -> None:
+    """
+    It returns None when the top-level key exists, even if a nested namesake is present.
+    """
+    payload = {
+        "data": {
+            "items": None,
+            "errorSummary": {
+                "items": {"edges": [{"cursor": "nested", "node": {"dbId": "nested"}}]},
+            },
+        }
+    }
+
+    assert _root_payload(payload=payload, metadata=read_metadata) is None
+
+
+def test_root_payload_does_not_read_namesake_fields_inside_edges(read_metadata: MetaData) -> None:
+    """
+    It does not walk edge nodes to find the connection name.
+    """
+    payload = {
+        "data": {
+            "employees": {
+                "edges": [
+                    {
+                        "cursor": "c1",
+                        "node": {
+                            "dbId": "1",
+                            "items": {"edges": [{"cursor": "inner", "node": {"dbId": "inner"}}]},
+                        },
+                    }
+                ]
+            }
+        }
+    }
+
+    assert _root_payload(payload=payload, metadata=read_metadata) is None
 
 
 def test_get_incremental_watermark_returns_none_when_all_values_are_null(

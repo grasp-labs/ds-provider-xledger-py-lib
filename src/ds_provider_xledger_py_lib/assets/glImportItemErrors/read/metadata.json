@@ -1,7 +1,7 @@
 {
   "name": "glImportItemErrors",
   "type": "read",
-  "description": "GL Import items errors.",
+  "description": "GL import item errors from Query.errorSummary.",
   "pattern": "direct",
   "incremental": null,
   "pagination": {
