@@ -1,12 +1,14 @@
 {
-  glImportItemErrors() {
-    pageInfo {
-      hasNextPage
-      hasPreviousPage
-    }
-    edges {
-      cursor
-      node { {{ FIELDS }} }
+  errorSummary {
+    glImportItemErrors() {
+      pageInfo {
+        hasNextPage
+        hasPreviousPage
+      }
+      edges {
+        cursor
+        node { {{ FIELDS }} }
+      }
     }
   }
 }

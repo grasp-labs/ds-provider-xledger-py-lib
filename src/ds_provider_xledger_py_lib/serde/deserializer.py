@@ -165,7 +165,10 @@ class XledgerDeserializer(DataDeserializer):
 
 
 def _root_payload(*, payload: dict[str, Any], metadata: MetaData) -> Any:
-    """Extract operation root payload under ``data[metadata.name]``.
+    """Extract operation root payload named ``metadata.name``.
+
+    Looks first at ``data[metadata.name]``, then at one nested object
+    (for example ``data.errorSummary.glImportItemErrors``).
 
     Args:
         payload: GraphQL response payload.
@@ -177,7 +180,12 @@ def _root_payload(*, payload: dict[str, Any], metadata: MetaData) -> Any:
     data = payload.get("data")
     if not isinstance(data, dict):
         return None
-    return data.get(metadata.name)
+    if metadata.name in data:
+        return data.get(metadata.name)
+    for value in data.values():
+        if isinstance(value, dict) and metadata.name in value:
+            return value.get(metadata.name)
+    return None
 
 
 def _connection_payload(*, payload: dict[str, Any], metadata: MetaData) -> dict[str, Any]:
